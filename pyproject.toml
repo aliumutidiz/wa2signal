@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.24.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "wa2signal"
+version = "0.1.0"
+description = "Local web utility to pull WhatsApp WebP stickers via ADB, validate and optimize them for Signal, and upload packs through signal-cli."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.30.0,<1.0.0",
+    "pillow>=10.4.0,<13.0.0",
+    "segno>=1.6.1,<2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "httpx>=0.27.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+wa2signal = "wa2signal.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/aliumutidiz/wa2signal"
+Repository = "https://github.com/aliumutidiz/wa2signal"
+Issues = "https://github.com/aliumutidiz/wa2signal/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/wa2signal"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["B008"]

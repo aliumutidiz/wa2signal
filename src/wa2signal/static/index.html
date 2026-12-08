@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>wa2signal</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="app-title">wa2signal</span>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="status-item" id="adb-status" title="Android Debug Bridge status">
+          <span class="dot dot-muted" id="adb-dot"></span>
+          <span class="status-label">ADB:</span>
+          <span class="status-value mono" id="adb-text">checking...</span>
+        </div>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="status-item" id="signal-status" title="signal-cli link status">
+          <span class="dot dot-muted" id="signal-dot"></span>
+          <span class="status-label">Signal:</span>
+          <span class="status-value mono" id="signal-text">checking...</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-status" title="Refresh ADB and Signal status">Refresh</button>
+        <button type="button" class="btn btn-secondary" id="btn-link">Link Device</button>
+        <button type="button" class="btn btn-secondary" id="btn-history">
+          History <span class="mono count-inline" id="history-count">0</span>
+        </button>
+        <button type="button" class="btn btn-secondary" id="btn-rescan" title="Rescan workspace directory">Rescan</button>
+        <button type="button" class="btn btn-secondary" id="btn-clear-workspace" title="Delete locally pulled stickers and cached files (keeps phone files and upload history)">Clear Local</button>
+        <div class="pull-group">
+          <select id="pull-scope" class="select" aria-label="Pull scope" title="Which WhatsApp stickers to pull from phone">
+            <option value="favorites" selected>Favorites &amp; Added</option>
+            <option value="recent">Recent (90d)</option>
+            <option value="chat">All Chat</option>
+            <option value="packs">Store Packs</option>
+            <option value="all">Everything</option>
+          </select>
+          <button type="button" class="btn btn-primary" id="btn-pull">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 2.5v8.5M4.5 7.5L8 11l3.5-3.5M2.5 13.5h11"/>
+            </svg>
+            Pull
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="notice-bar hidden" id="preflight-banner" role="alert"></div>
+
+    <section class="filter-strip" aria-label="Filters and batch actions">
+      <div class="filter-left">
+        <div class="tab-group" id="status-tabs" role="tablist">
+          <button type="button" class="tab active" data-status="all" role="tab" aria-selected="true">
+            All <span class="mono" data-count="total">0</span>
+          </button>
+          <button type="button" class="tab" data-status="ready" role="tab" aria-selected="false">
+            Ready <span class="mono" data-count="ready">0</span>
+          </button>
+          <button type="button" class="tab" data-status="fixable" role="tab" aria-selected="false">
+            Fixable <span class="mono" data-count="fixable">0</span>
+          </button>
+          <button type="button" class="tab" data-status="unrecoverable" role="tab" aria-selected="false">
+            Failed <span class="mono" data-count="unrecoverable">0</span>
+          </button>
+          <button type="button" class="tab" data-status="selected" role="tab" aria-selected="false">
+            Selected <span class="mono" id="selected-tab-count">0</span>
+          </button>
+        </div>
+
+        <div class="segmented" id="kind-tabs" role="group" aria-label="Sticker type">
+          <button type="button" class="seg-btn active" data-kind="all">All</button>
+          <button type="button" class="seg-btn" data-kind="static">Static</button>
+          <button type="button" class="seg-btn" data-kind="animated">Animated</button>
+        </div>
+
+        <select id="source-filter" class="select select-sm" aria-label="Filter by source">
+          <option value="favorites" selected>Favorites &amp; Created</option>
+          <option value="created">Created by Me</option>
+          <option value="chat">All Chat Stickers</option>
+          <option value="pack">Store Packs</option>
+          <option value="all">All Sources</option>
+        </select>
+
+        <select id="pack-filter" class="select select-sm select-pack" aria-label="Filter by WhatsApp pack">
+          <option value="" selected>All Packs</option>
+        </select>
+
+        <select id="sort-select" class="select select-sm" aria-label="Sort order">
+          <option value="recent" selected>Recently Used</option>
+          <option value="date">Newest Date</option>
+          <option value="size">Largest Size</option>
+          <option value="pack">Pack Name</option>
+        </select>
+
+        <input
+          type="search"
+          id="search-input"
+          class="input input-search mono"
+          placeholder="Filter name or pack..."
+          aria-label="Filter by filename or pack name"
+        >
+      </div>
+
+      <div class="filter-right">
+        <label class="checkbox-inline" title="Hide stickers already uploaded to Signal">
+          <input type="checkbox" id="hide-uploaded">
+          <span>Hide Uploaded</span>
+        </label>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-select-ready">Select Ready</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-selection">Clear</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-optimize-all">Optimize All Fixable</button>
+      </div>
+    </section>
+
+    <main class="grid-viewport" id="grid-viewport">
+      <div class="empty-state hidden" id="empty-state">
+        <p id="empty-state-title">No stickers in workspace.</p>
+        <p class="muted" id="empty-state-hint">Connect an Android phone with USB debugging enabled and click Pull, or place .webp files in workspace/raw.</p>
+      </div>
+      <div class="sticker-grid" id="sticker-grid"></div>
+      <div class="grid-footer hidden" id="grid-footer">
+        <span class="mono muted" id="grid-showing-text"></span>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-load-more">Load More</button>
+      </div>
+    </main>
+
+    <section class="log-drawer hidden" id="log-drawer" aria-label="Operation logs">
+      <div class="log-drawer-header">
+        <span class="mono muted">Logs</span>
+        <div class="log-drawer-actions">
+          <button type="button" class="btn btn-ghost btn-xs" id="btn-clear-logs">Clear</button>
+          <button type="button" class="btn btn-ghost btn-xs" id="btn-close-logs">Close</button>
+        </div>
+      </div>
+      <pre class="log-output mono" id="log-output"></pre>
+    </section>
+
+    <footer class="bottombar">
+      <div class="bottombar-left">
+        <span class="mono pack-summary" id="pack-summary">0 selected</span>
+        <span class="mono muted job-status" id="job-status-text"></span>
+      </div>
+
+      <div class="bottombar-right">
+        <button type="button" class="btn btn-secondary" id="btn-toggle-logs">
+          Logs <span class="mono count-inline" id="log-count">0</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="btn-upload" disabled>Upload</button>
+      </div>
+    </footer>
+  </div>
+
+  <div class="modal-backdrop hidden" id="upload-modal" role="dialog" aria-modal="true" aria-labelledby="upload-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="upload-modal-title">Upload Sticker Pack</h2>
+        <button type="button" class="btn btn-ghost btn-xs" id="btn-close-upload-modal">Close</button>
+      </div>
+      <form id="upload-form">
+        <div class="modal-body">
+          <p class="mono muted upload-modal-summary" id="upload-modal-summary"></p>
+          <label class="modal-field">
+            <span class="field-label">Pack Title</span>
+            <input type="text" id="pack-title" class="input" placeholder="My Stickers" maxlength="128" required>
+          </label>
+          <label class="modal-field">
+            <span class="field-label">Author</span>
+            <input type="text" id="pack-author" class="input" placeholder="Your name" maxlength="128" required>
+          </label>
+          <label class="modal-field modal-field-emoji">
+            <span class="field-label">Default Emoji (used if sticker has no EXIF emoji)</span>
+            <input type="text" id="pack-emoji" class="input" value="🙂" maxlength="8" required aria-label="Default Signal sticker emoji">
+          </label>
+          <label class="checkbox-inline" title="Open the Signal install prompt on the USB-connected phone after upload">
+            <input type="checkbox" id="open-on-phone" checked>
+            <span>Open install prompt on phone (ADB)</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-upload">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-confirm-upload">Upload</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="link-modal" role="dialog" aria-modal="true" aria-labelledby="link-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="link-modal-title">Link Signal Device</h2>
+        <button type="button" class="btn btn-ghost btn-xs" id="btn-close-link-modal">Close</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" id="link-modal-status">Link wa2signal as a secondary Signal device (same as Signal Desktop) so it can upload sticker packs.</p>
+        <div class="qr-box hidden" id="link-qr-box"></div>
+        <div class="uri-row hidden" id="link-uri-row">
+          <input type="text" id="link-uri-input" class="input mono" readonly aria-label="Signal link URI">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-link-uri">Copy</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-start-link">Regenerate Link</button>
+        <button type="button" class="btn btn-primary" id="btn-open-link-phone" disabled>Open on Phone (ADB)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="history-modal" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2 id="history-modal-title">Uploaded Packs</h2>
+        <button type="button" class="btn btn-ghost btn-xs" id="btn-close-history-modal">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="history-list" id="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
